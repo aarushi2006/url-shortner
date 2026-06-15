@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<!--
+  templates/index.html
+  This is the only HTML page in the app.
+  Flask's render_template("index.html") will serve this file.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- UTF-8: supports all characters including emoji, Hindi, Chinese, etc. -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Makes the page scale correctly on mobile screens -->
+
+  <title>PyShort – URL Shortener</title>
+
+  <!-- Google Font: Inter (clean, modern, developer-friendly) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── RESET & BASE ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* box-sizing: border-box → padding/border are INCLUDED in element width.
+       This makes layout math far more predictable. */
+
+    :root {
+      /* CSS custom properties (variables) — change these to retheme the whole app */
+      --bg:        #0f1117;   /* dark page background */
+      --surface:   #1a1d27;   /* slightly lighter card/input backgrounds */
+      --surface2:  #22253a;   /* hover states, table alternating rows */
+      --accent:    #6c63ff;   /* purple — primary buttons and highlights */
+      --accent2:   #ff6584;   /* pink — used for the click-count badge */
+      --text:      #e2e8f0;   /* primary text */
+      --muted:     #7c8bad;   /* secondary / placeholder text */
+      --border:    #2e3350;   /* subtle borders */
+      --success:   #38c172;   /* green — shown after a URL is shortened */
+      --radius:    12px;       /* consistent corner rounding */
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;          /* always at least full screen tall */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;    /* top breathing room + bottom padding */
+    }
+
+    /* ── HEADER ───────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .logo {
+      font-size: 2.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      /* Gradient text trick: clip the gradient to the text shape */
+    }
+
+    .tagline {
+      color: var(--muted);
+      margin-top: 0.4rem;
+      font-size: 1rem;
+    }
+
+    /* ── MAIN CARD ────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      width: 100%;
+      max-width: 620px;           /* never wider than 620px */
+      margin-bottom: 2rem;
+    }
+
+    /* ── FORM ─────────────────────────────────────────────────── */
+    .form-group { margin-bottom: 1rem; }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.4rem;
+    }
+
+    input[type="text"], input[type="url"] {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      /* Purple border glow when the input is active */
+    }
+
+    input::placeholder { color: var(--muted); }
+
+    /* ── BUTTON ───────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      background: linear-gradient(135deg, var(--accent), #8b7cf8);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      justify-content: center;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn:hover  { opacity: 0.88; }
+    .btn:active { transform: scale(0.98); }   /* slight press-down effect */
+
+    /* ── RESULT BOX ───────────────────────────────────────────── */
+    #result {
+      display: none;             /* hidden until a URL is shortened */
+      margin-top: 1.5rem;
+      padding: 1.25rem;
+      background: var(--surface2);
+      border: 1px solid var(--success);
+      border-radius: 8px;
+    }
+
+    #result .label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--success);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+
+    #result .short-link {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--accent);
+      word-break: break-all;     /* wrap very long URLs */
+    }
+
+    .copy-btn {
+      margin-top: 0.75rem;
+      padding: 0.4rem 1rem;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.2s;
+    }
+    .copy-btn:hover { background: var(--accent); color: #fff; }
+
+    #error-msg {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      background: #2d1a1a;
+      border: 1px solid #c0392b;
+      border-radius: 8px;
+      color: #e74c3c;
+      font-size: 0.9rem;
+    }
+
+    /* ── HISTORY TABLE ────────────────────────────────────────── */
+    .section-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 1rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    /* border-collapse: collapse → removes double-borders between cells */
+
+    th {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 0.7rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;   /* truncate long text with "…" */
+      white-space: nowrap;
+    }
+
+    tr:hover td { background: var(--surface2); }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      background: var(--accent2);
+      color: #fff;
+      border-radius: 999px;     /* pill shape */
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .short-link-td {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+    }
+
+    /* ── LOADING SPINNER ──────────────────────────────────────── */
+    .spinner {
+      display: none;
+      width: 20px; height: 20px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESPONSIVE ───────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .card { padding: 1.25rem; }
+      .logo { font-size: 1.8rem; }
+      td, th { padding: 0.5rem; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ── HEADER ──────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">⚡ PyShort</div>
+    <p class="tagline">Shorten any URL instantly · Built with Python + Flask</p>
+  </header>
+
+  <!-- ── SHORTENER CARD ───────────────────────────────────────── -->
+  <div class="card">
+    <!-- novalidate: we handle validation ourselves in JS/Python -->
+    <form id="shortenForm" novalidate>
+
+      <div class="form-group">
+        <label for="urlInput">Long URL</label>
+        <input
+          type="url"
+          id="urlInput"
+          name="url"
+          placeholder="https://example.com/very/long/url/here"
+          required
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="slugInput">Custom slug <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+        <input
+          type="text"
+          id="slugInput"
+          name="custom_slug"
+          placeholder="e.g. my-portfolio  →  pyshort.io/my-portfolio"
+        />
+      </div>
+
+      <button class="btn" type="submit">
+        <div class="spinner" id="spinner"></div>
+        <span id="btnText">Shorten URL</span>
+      </button>
+    </form>
+
+    <!-- Success result (shown after a URL is shortened) -->
+    <div id="result">
+      <div class="label">✅ Your short link is ready</div>
+      <div class="short-link" id="shortLink"></div>
+      <button class="copy-btn" onclick="copyLink()">📋 Copy link</button>
+    </div>
+
+    <!-- Error message (shown if something goes wrong) -->
+    <div id="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- ── HISTORY CARD ──────────────────────────────────────────── -->
+  <div class="card">
+    <div class="section-title">📋 Recent URLs</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Short link</th>
+          <th>Original URL</th>
+          <th>Clicks</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody id="historyBody">
+        <!-- JavaScript will populate rows here -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── JAVASCRIPT ───────────────────────────────────────────── -->
+  <script>
+    // ── FORM SUBMIT ──────────────────────────────────────────────
+    document.getElementById("shortenForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      // e.preventDefault() stops the browser from doing a full page reload.
+      // We'll handle the form submission ourselves with fetch() (AJAX).
+
+      const urlInput   = document.getElementById("urlInput").value.trim();
+      const slugInput  = document.getElementById("slugInput").value.trim();
+      const resultBox  = document.getElementById("result");
+      const errorBox   = document.getElementById("error-msg");
+      const spinner    = document.getElementById("spinner");
+      const btnText    = document.getElementById("btnText");
+
+      // Hide any previous result/error before making a new request
+      resultBox.style.display = "none";
+      errorBox.style.display  = "none";
+
+      // Show loading spinner, hide button text
+      spinner.style.display = "block";
+      btnText.textContent   = "Shortening…";
+
+      // Build a FormData object (same as what an HTML form sends)
+      const formData = new FormData();
+      formData.append("url", urlInput);
+      if (slugInput) formData.append("custom_slug", slugInput);
+
+      try {
+        // fetch() sends an HTTP POST to our Flask /shorten route
+        const response = await fetch("/shorten", {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await response.json();
+        // response.json() parses the JSON that Flask's jsonify() returned.
+
+        if (response.ok) {
+          // HTTP 2xx → success
+          document.getElementById("shortLink").textContent = data.short_url;
+          resultBox.style.display = "block";
+          loadHistory();
+          // Refresh the history table so the new URL appears immediately.
+        } else {
+          // HTTP 4xx/5xx → error (our Flask route returned an error dict)
+          errorBox.textContent    = "❌ " + data.error;
+          errorBox.style.display  = "block";
+        }
+      } catch (err) {
+        // Network error (server down, no internet, etc.)
+        errorBox.textContent   = "❌ Network error. Is the server running?";
+        errorBox.style.display = "block";
+      } finally {
+        // finally runs regardless of success or error
+        spinner.style.display = "none";
+        btnText.textContent   = "Shorten URL";
+      }
+    });
+
+
+    // ── COPY TO CLIPBOARD ─────────────────────────────────────────
+    async function copyLink() {
+      const link = document.getElementById("shortLink").textContent;
+      await navigator.clipboard.writeText(link);
+      // navigator.clipboard.writeText() copies the text to the OS clipboard.
+
+      const btn = document.querySelector(".copy-btn");
+      btn.textContent = "✅ Copied!";
+      setTimeout(() => btn.textContent = "📋 Copy link", 2000);
+      // After 2 seconds, reset the button text.
+    }
+
+
+    // ── LOAD HISTORY TABLE ────────────────────────────────────────
+    async function loadHistory() {
+      const response = await fetch("/all");
+      // GET /all → our Flask route returns a JSON array of all URLs.
+
+      const urls = await response.json();
+      const tbody = document.getElementById("historyBody");
+
+      if (!urls.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-state">No URLs shortened yet.</td></tr>`;
+        return;
+      }
+
+      // Build a table row for each URL in the array
+      tbody.innerHTML = urls.map(u => `
+        <tr>
+          <td class="short-link-td">
+            <a href="${u.short_url}" target="_blank" style="color:inherit;text-decoration:none;">
+              ${u.short_code}
+            </a>
+          </td>
+          <td title="${u.original_url}">${u.original_url}</td>
+          <td><span class="badge">${u.clicks}</span></td>
+          <td>${u.created_at}</td>
+        </tr>
+      `).join("");
+      // .join("") turns the array of HTML strings into one big string.
+      // Setting innerHTML replaces the whole table body at once.
+    }
+
+    // Load history when the page first opens
+    loadHistory();
+  </script>
+
+</body>
+</html>

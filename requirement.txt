@@ -1,0 +1,7 @@
+# requirements.txt
+# Install everything with:  pip install -r requirements.txt
+
+flask>=3.0.0
+# Flask is the only external dependency.
+# sqlite3 is built into Python — no install needed.
+# Everything else (string, random, datetime, os) is part of Python's stdlib.
